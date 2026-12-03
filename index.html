@@ -10,23 +10,20 @@
    ===================================================================== */
 const CONFIG = {
   // Google フォームの URL（「送信」→ リンク で出てくる URL）
-  registerFormUrl: '',   // メンバー登録フォーム
-  scoreFormUrl: '',      // スコア報告フォーム
+  registerFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSf3fylCK-T0Mbkc2j_0-yvM1IhIbeK7PvuIDP0gUMU6ORxYRw/viewform',   // メンバー登録フォーム
+  scoreFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSfLCGpu7xIgjjulHKoeu4X37o6QA-OlL-0znwa6YXXJQL6rxg/viewform',      // スコア報告フォーム
 
-  // スプレッドシートの「ウェブに公開」で出てくる CSV の URL
-  membersCsvUrl: '',     // 「公開_部員」シート
-  scoresCsvUrl: '',      // 「スコア報告」の回答シート
+  // スプレッドシートの「ウェブに公開」で公開したシートの CSV
+  membersCsvUrl: 'https://docs.google.com/spreadsheets/d/1gfWvC56cIqDowN_CMiAJM31O27WRa0hybofJsdJaUvA/pub?gid=1105324267&single=true&output=csv',  // 「公開_部員」シート
+  scoresCsvUrl: 'https://docs.google.com/spreadsheets/d/1gfWvC56cIqDowN_CMiAJM31O27WRa0hybofJsdJaUvA/pub?gid=21355619&single=true&output=csv',    // 「フォームの回答 2」シート
 
-  // 部内の役職（名前はフォームに入れた名前と同じに）
+  // 部内の役職（名前はフォームに入れた名前と同じに）　例：'山田 太郎': '部長',
   roles: {
-    '山田 太郎': '部長',
-    '佐藤 花子': '幹事',
   },
 
   // コンペの開催日・ゴルフ場（コンペ名はスコア報告フォームの選択肢と同じに）
   comps: {
-    '2026 春季コンペ': { date: '2026-05-17', course: '〇〇カントリークラブ' },
-    '2026 秋季コンペ': { date: '2026-10-25', course: '△△ゴルフ倶楽部' },
+    '2026 冬季コンペ': { date: '', course: '' },
   },
 };
 /* ===================================================================== */
