@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社内ゴルフ部 メンバー名簿</title>
+<script>
+/* =====================================================================
+   ▼ 設定（ここだけ書き換えてください）
+   ===================================================================== */
+const CONFIG = {
+  // Google フォームの URL（「送信」→ リンク で出てくる URL）
+  registerFormUrl: '',   // メンバー登録フォーム
+  scoreFormUrl: '',      // スコア報告フォーム
+
+  // スプレッドシートの「ウェブに公開」で出てくる CSV の URL
+  membersCsvUrl: '',     // 「公開_部員」シート
+  scoresCsvUrl: '',      // 「スコア報告」の回答シート
+
+  // 部内の役職（名前はフォームに入れた名前と同じに）
+  roles: {
+    '山田 太郎': '部長',
+    '佐藤 花子': '幹事',
+  },
+
+  // コンペの開催日・ゴルフ場（コンペ名はスコア報告フォームの選択肢と同じに）
+  comps: {
+    '2026 春季コンペ': { date: '2026-05-17', course: '〇〇カントリークラブ' },
+    '2026 秋季コンペ': { date: '2026-10-25', course: '△△ゴルフ倶楽部' },
+  },
+};
+/* ===================================================================== */
+</script>
+<style>
+  :root {
+    --bg: #f4f7f2; --card: #ffffff; --text: #1f2a1f; --muted: #5d6b5d;
+    --line: #dce5d8; --green: #2f7d32; --green-soft: #e6f2e4; --accent: #c98a1b;
+    --danger: #b3261e; --note: #fff7e6; --note-line: #f0d9a8;
+    --rookie-bg: #e8f4ff; --rookie: #1a5fa8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141a14; --card: #1d251d; --text: #e6ede4; --muted: #9aab98;
+      --line: #2e3a2e; --green: #6cc070; --green-soft: #22331f; --accent: #e0a840;
+      --danger: #ef6b62; --note: #2b2516; --note-line: #5a4a24;
+      --rookie-bg: #1b2d42; --rookie: #8cc1ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; line-height: 1.6; }
+  header { background: var(--green); color: #fff; padding: 20px 16px; }
+  header .inner, main { max-width: 1080px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 1.5rem; letter-spacing: .04em; }
+  header p { margin: 2px 0 0; opacity: .85; font-size: .9rem; }
+  main { padding: 16px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .toolbar input, .toolbar select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); font-size: .95rem; }
+  .toolbar input[type=search] { flex: 1 1 220px; min-width: 0; }
+  .spacer { flex: 1; }
+  .btn { display: inline-block; font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); text-decoration: none; }
+  .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.small { padding: 4px 10px; font-size: .85rem; }
+  .btn[aria-disabled=true] { opacity: .5; pointer-events: none; }
+  .notice { background: var(--note); border: 1px solid var(--note-line); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: .88rem; }
+  .notice[hidden] { display: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .card .top { display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--green-soft); color: var(--green);
+    display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; flex: none; }
+  .name { font-weight: 700; font-size: 1.1rem; }
+  .kana { color: var(--muted); font-size: .78rem; }
+  .nick { display: inline-block; background: var(--green-soft); color: var(--green); border-radius: 999px; padding: 0 10px; font-size: .85rem; font-weight: 600; }
+  .role { display: inline-block; border: 1px solid var(--accent); color: var(--accent); border-radius: 6px; padding: 0 6px; font-size: .75rem; margin-left: 6px; }
+  .row { font-size: .9rem; display: flex; gap: 6px; }
+  .row .k { color: var(--muted); min-width: 4.5em; }
+  .beginner { display: inline-block; background: var(--rookie-bg); color: var(--rookie); border-radius: 6px; padding: 0 8px; font-size: .82rem; font-weight: 600; }
+  .stat { font-size: .85rem; color: var(--muted); }
+  .comment { font-size: .88rem; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  .count { color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 32px 0 8px; }
+  .sec-head h2 { font-size: 1.1rem; margin: 0; }
+  .comps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .comp { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .comp strong { font-size: 1.02rem; }
+  .comp-meta { color: var(--muted); font-size: .82rem; margin-bottom: 6px; }
+  .score-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .score-table td, .score-table th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  .score-table th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+  .score-table td.num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  footer { max-width: 1080px; margin: 24px auto; padding: 0 16px 24px; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <h1>⛳ 社内ゴルフ部 メンバー名簿</h1>
+    <p>部員の名前・あだな・所属をチェックしよう</p>
+  </div>
+</header>
+
+<main>
+  <div class="notice" id="demoNotice" hidden>
+    🧪 いまはサンプル表示です。index.html 冒頭の CONFIG に Google フォームとスプレッドシートの URL を入れると、本番のデータが表示されます。
+  </div>
+  <div class="notice" id="errNotice" hidden></div>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="名前・あだな・所属で検索">
+    <select id="dept"><option value="">すべての所属</option></select>
+    <span class="spacer"></span>
+    <a class="btn primary" id="btnRegister" target="_blank" rel="noopener">＋ 新メンバー登録</a>
+  </div>
+
+  <div class="count" id="count">読み込み中…</div>
+  <div class="grid" id="grid"></div>
+
+  <section>
+    <div class="sec-head">
+      <h2>🏆 部内コンペ成績</h2>
+      <span class="spacer"></span>
+      <a class="btn small primary" id="btnScore" target="_blank" rel="noopener">⛳ スコアを報告</a>
+    </div>
+    <div class="comps-grid" id="compList"></div>
+  </section>
+</main>
+
+<footer>
+  登録・スコア報告は Google フォームで受け付けています。反映まで数分かかることがあります。<br>
+  登録内容を直したいときは、同じ名前でもう一度登録すると新しい内容に置き換わります。
+</footer>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const norm = (s) => String(s || '').replace(/[\s　]+/g, '');   // 名前の照合用（空白を無視）
+  const httpsOnly = (u) => /^https:\/\//.test(u) ? u : '';
+
+  // ---------- CSV ----------
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') q = false;
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  async function loadCsv(url) {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`読み込みに失敗しました（${res.status}）`);
+    return parseCsv(await res.text()).slice(1);   // 1行目は見出し
+  }
+
+  // ---------- データ整形 ----------
+  // 部員CSVの列：タイムスタンプ, 名前, ふりがな, あだな, 所属, ベストスコア, 初心者, ひとこと
+  function toMembers(rows) {
+    const byName = new Map();   // 同じ名前は後から送られた方で上書き
+    for (const r of rows) {
+      const [, name, kana, nickname, dept, best, beginner, comment] = r.map(v => (v || '').trim());
+      if (!name) continue;
+      byName.set(norm(name), { name, kana, nickname, dept, best, beginner: !!beginner, comment,
+        role: CONFIG.roles[name] || CONFIG.roles[Object.keys(CONFIG.roles).find(k => norm(k) === norm(name))] || '' });
+    }
+    return [...byName.values()];
+  }
+  // スコアCSVの列：タイムスタンプ, コンペ名, 名前, スコア
+  function toComps(rows) {
+    const comps = new Map();
+    for (const r of rows) {
+      const [ts, comp, name, score] = r.map(v => (v || '').trim());
+      const n = Math.round(Number(score));
+      if (!comp || !name || !(n >= 40 && n <= 250)) continue;
+      if (!comps.has(comp)) comps.set(comp, { name: comp, ...(CONFIG.comps[comp] || {}), scores: new Map(), last: '' });
+      const c = comps.get(comp);
+      c.scores.set(norm(name), { name, score: n });   // 同じ人の再報告は上書き
+      if (ts > c.last) c.last = ts;
+    }
+    return [...comps.values()].map(c => ({ ...c, scores: [...c.scores.values()] }));
+  }
+
+  // ---------- サンプル（URL未設定時） ----------
+  const SAMPLE_MEMBERS = [
+    ['', '山田 太郎', 'やまだ たろう', 'ドラコン山ちゃん', '営業部', '82', '', '飛距離だけは負けません'],
+    ['', '佐藤 花子', 'さとう はなこ', 'パター姫', '人事部', '95', '', 'コンペの幹事やってます'],
+    ['', '鈴木 一郎', 'すずき いちろう', 'OBキング', '経営企画部', '104', '', '今年こそ100切り！'],
+    ['', '高橋 美咲', 'たかはし みさき', 'みさきち', 'マーケティング部', '', 'はい', 'ゴルフ歴1年です'],
+    ['', '田中 健', 'たなか けん', 'アイアン職人', '営業部', '84', '', '朝イチのティーショットが苦手'],
+  ];
+  const SAMPLE_SCORES = [
+    ['1', '2026 春季コンペ', '山田 太郎', '85'], ['1', '2026 春季コンペ', '田中 健', '90'],
+    ['1', '2026 春季コンペ', '佐藤 花子', '98'], ['1', '2026 春季コンペ', '鈴木 一郎', '112'],
+    ['2', '2026 秋季コンペ', '田中 健', '86'], ['2', '2026 秋季コンペ', '山田 太郎', '88'],
+    ['2', '2026 秋季コンペ', '佐藤 花子', '96'], ['2', '2026 秋季コンペ', '鈴木 一郎', '105'],
+    ['2', '2026 秋季コンペ', '高橋 美咲', '128'],
+  ];
+
+  let members = [], comps = [];
+
+  // ---------- 描画 ----------
+  const label = (name) => { const m = members.find(x => norm(x.name) === norm(name)); return m && m.nickname ? `${m.name}（${m.nickname}）` : name; };
+  function ranked(c) {
+    const rows = c.scores.map(s => ({ ...s })).sort((a, b) => a.score - b.score);
+    rows.forEach((r, i) => { r.rank = i && r.score === rows[i - 1].score ? rows[i - 1].rank : i + 1; });
+    return rows;
+  }
+  function compStat(name) {
+    let n = 0, wins = 0;
+    for (const c of comps) {
+      const r = ranked(c).find(x => norm(x.name) === norm(name));
+      if (r) { n++; if (r.rank === 1) wins++; }
+    }
+    return n ? `<div class="stat">🏆 コンペ ${n}回参加${wins ? `・優勝 ${wins}回` : ''}</div>` : '';
+  }
+
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const d = $('#dept').value;
+    const list = members.filter(m =>
+      (!d || m.dept === d) &&
+      (!q || [m.name, m.kana, m.nickname, m.dept].some(v => String(v || '').toLowerCase().includes(q))));
+
+    $('#count').textContent = `${list.length} 名 / 全 ${members.length} 名`;
+    $('#grid').innerHTML = list.length ? list.map(m => `<article class="card">
+        <div class="top">
+          <div class="avatar">${esc((m.nickname || m.name || '?').slice(0, 1))}</div>
+          <div>
+            <div class="name">${esc(m.name)}${m.role ? `<span class="role">${esc(m.role)}</span>` : ''}</div>
+            ${m.kana ? `<div class="kana">${esc(m.kana)}</div>` : ''}
+          </div>
+        </div>
+        ${m.nickname ? `<div><span class="nick">「${esc(m.nickname)}」</span></div>` : ''}
+        <div class="row"><span class="k">所属</span><span>${esc(m.dept || '—')}</span></div>
+        ${m.beginner ? `<div class="row"><span class="k">ベスト</span><span class="beginner">🔰 初心者</span></div>`
+          : m.best ? `<div class="row"><span class="k">ベスト</span><span>${esc(m.best)}</span></div>` : ''}
+        ${compStat(m.name)}
+        ${m.comment ? `<div class="comment">💬 ${esc(m.comment)}</div>` : ''}
+      </article>`).join('') : '<div class="empty">該当する部員がいません</div>';
+
+    const sorted = [...comps].sort((a, b) => String(b.date || b.last).localeCompare(String(a.date || a.last)));
+    const medal = ['', '🥇', '🥈', '🥉'];
+    $('#compList').innerHTML = sorted.length ? sorted.map(c => `<div class="comp">
+      <strong>${esc(c.name)}</strong>
+      <div class="comp-meta">${esc([c.date, c.course].filter(Boolean).join(' ・ '))}${c.date || c.course ? ' ／ ' : ''}${c.scores.length}名参加</div>
+      <table class="score-table">
+        <tr><th>順位</th><th>名前</th><th style="text-align:right">スコア</th></tr>
+        ${ranked(c).map(r => `<tr><td>${medal[r.rank] || ''} ${r.rank}位</td><td>${esc(label(r.name))}</td><td class="num">${r.score}</td></tr>`).join('')}
+      </table>
+    </div>`).join('') : '<div class="empty">まだコンペの成績がありません</div>';
+  }
+
+  function refreshDepts() {
+    const depts = [...new Set(members.map(m => m.dept).filter(Boolean))].sort();
+    const cur = $('#dept').value;
+    $('#dept').innerHTML = '<option value="">すべての所属</option>' + depts.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  }
+
+  // ---------- 起動 ----------
+  function setLink(el, url) {
+    const u = httpsOnly(url);
+    if (u) el.href = u; else { el.setAttribute('aria-disabled', 'true'); el.title = 'フォームの URL が未設定です'; }
+  }
+  setLink($('#btnRegister'), CONFIG.registerFormUrl);
+  setLink($('#btnScore'), CONFIG.scoreFormUrl);
+  $('#q').oninput = render;
+  $('#dept').onchange = render;
+
+  async function load() {
+    const demo = !CONFIG.membersCsvUrl;
+    $('#demoNotice').hidden = !demo;
+    try {
+      const [mRows, sRows] = demo
+        ? [SAMPLE_MEMBERS, SAMPLE_SCORES]
+        : await Promise.all([loadCsv(CONFIG.membersCsvUrl), CONFIG.scoresCsvUrl ? loadCsv(CONFIG.scoresCsvUrl) : []]);
+      members = toMembers(mRows);
+      comps = toComps(sRows);
+      $('#errNotice').hidden = true;
+    } catch (e) {
+      $('#errNotice').textContent = '⚠ データを読み込めませんでした。時間をおいて再読み込みしてください。（' + e.message + '）';
+      $('#errNotice').hidden = false;
+    }
+    refreshDepts(); render();
+  }
+  load();
+  // タブに戻ってきたら最新を読み直す
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>
