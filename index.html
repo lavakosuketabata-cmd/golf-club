@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>社内ゴルフ部 メンバー名簿</title>
+<title>ナイスショット同好会 メンバー名簿</title>
 <script>
 /* =====================================================================
    ▼ 設定（ここだけ書き換えてください）
@@ -14,10 +14,11 @@ const CONFIG = {
   scoreFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSfLCGpu7xIgjjulHKoeu4X37o6QA-OlL-0znwa6YXXJQL6rxg/viewform',      // スコア報告フォーム
 
   // スプレッドシートの「ウェブに公開」で公開したシートの CSV
-  membersCsvUrl: 'https://docs.google.com/spreadsheets/d/1gfWvC56cIqDowN_CMiAJM31O27WRa0hybofJsdJaUvA/pub?gid=1105324267&single=true&output=csv',  // 「公開_部員」シート
-  scoresCsvUrl: 'https://docs.google.com/spreadsheets/d/1gfWvC56cIqDowN_CMiAJM31O27WRa0hybofJsdJaUvA/pub?gid=21355619&single=true&output=csv',    // 「フォームの回答 2」シート
+  // 公開用スプレッドシートの「ウェブに公開」リンク（CSV）
+  membersCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQAq36kyxlSsZNfZeqzW8V9HmzufVQZUwMjEzFgHmWEcyakBOKrb8-5kkmaXQlFW601Nj-9XjoRqTQE/pub?gid=0&single=true&output=csv',  // 「部員」シート
+  scoresCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQAq36kyxlSsZNfZeqzW8V9HmzufVQZUwMjEzFgHmWEcyakBOKrb8-5kkmaXQlFW601Nj-9XjoRqTQE/pub?gid=1001&single=true&output=csv',    // 「スコア」シート
 
-  // 部内の役職（名前はフォームに入れた名前と同じに）　例：'山田 太郎': '部長',
+  // 役職（あだなはフォームに入れたあだなと同じに）　例：'ドラコン山ちゃん': '会長',
   roles: {
   },
 
@@ -69,9 +70,7 @@ const CONFIG = {
   .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--green-soft); color: var(--green);
     display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; flex: none; }
   .name { font-weight: 700; font-size: 1.1rem; }
-  .kana { color: var(--muted); font-size: .78rem; }
-  .nick { display: inline-block; background: var(--green-soft); color: var(--green); border-radius: 999px; padding: 0 10px; font-size: .85rem; font-weight: 600; }
-  .role { display: inline-block; border: 1px solid var(--accent); color: var(--accent); border-radius: 6px; padding: 0 6px; font-size: .75rem; margin-left: 6px; }
+    .role { display: inline-block; border: 1px solid var(--accent); color: var(--accent); border-radius: 6px; padding: 0 6px; font-size: .75rem; margin-left: 6px; }
   .row { font-size: .9rem; display: flex; gap: 6px; }
   .row .k { color: var(--muted); min-width: 4.5em; }
   .beginner { display: inline-block; background: var(--rookie-bg); color: var(--rookie); border-radius: 6px; padding: 0 8px; font-size: .82rem; font-weight: 600; }
@@ -95,20 +94,19 @@ const CONFIG = {
 <body>
 <header>
   <div class="inner">
-    <h1>⛳ 社内ゴルフ部 メンバー名簿</h1>
-    <p>部員の名前・あだな・所属をチェックしよう</p>
+    <h1>⛳ ナイスショット同好会 メンバー名簿</h1>
+    <p>メンバーのあだな・ベストスコア・コンペ成績をチェックしよう</p>
   </div>
 </header>
 
 <main>
   <div class="notice" id="demoNotice" hidden>
-    🧪 いまはサンプル表示です。index.html 冒頭の CONFIG に Google フォームとスプレッドシートの URL を入れると、本番のデータが表示されます。
+    🧪 いまはサンプル表示です。index.html 冒頭の CONFIG に公開用スプレッドシートの URL を入れると、本番のデータが表示されます。
   </div>
   <div class="notice" id="errNotice" hidden></div>
 
   <div class="toolbar">
-    <input type="search" id="q" placeholder="名前・あだな・所属で検索">
-    <select id="dept"><option value="">すべての所属</option></select>
+    <input type="search" id="q" placeholder="あだな・ひとことで検索">
     <span class="spacer"></span>
     <a class="btn primary" id="btnRegister" target="_blank" rel="noopener">＋ 新メンバー登録</a>
   </div>
@@ -118,7 +116,7 @@ const CONFIG = {
 
   <section>
     <div class="sec-head">
-      <h2>🏆 部内コンペ成績</h2>
+      <h2>🏆 コンペ成績</h2>
       <span class="spacer"></span>
       <a class="btn small primary" id="btnScore" target="_blank" rel="noopener">⛳ スコアを報告</a>
     </div>
@@ -128,14 +126,14 @@ const CONFIG = {
 
 <footer>
   登録・スコア報告は Google フォームで受け付けています。反映まで数分かかることがあります。<br>
-  登録内容を直したいときは、同じ名前でもう一度登録すると新しい内容に置き換わります。
+  登録内容を直したいときは、同じあだなでもう一度登録すると新しい内容に置き換わります。
 </footer>
 
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const norm = (s) => String(s || '').replace(/[\s　]+/g, '');   // 名前の照合用（空白を無視）
+  const norm = (s) => String(s || '').replace(/[\s　]+/g, '');   // あだなの照合用（空白を無視）
   const httpsOnly = (u) => /^https:\/\//.test(u) ? u : '';
 
   // ---------- CSV ----------
@@ -162,18 +160,18 @@ const CONFIG = {
   }
 
   // ---------- データ整形 ----------
-  // 部員CSVの列：タイムスタンプ, 名前, ふりがな, あだな, 所属, ベストスコア, 初心者, ひとこと
+  // 部員CSVの列：タイムスタンプ, あだな, ベストスコア, 初心者, ひとこと
   function toMembers(rows) {
-    const byName = new Map();   // 同じ名前は後から送られた方で上書き
+    const byName = new Map();   // 同じあだなは後から送られた方で上書き
     for (const r of rows) {
-      const [, name, kana, nickname, dept, best, beginner, comment] = r.map(v => (v || '').trim());
+      const [, name, best, beginner, comment] = r.map(v => (v || '').trim());
       if (!name) continue;
-      byName.set(norm(name), { name, kana, nickname, dept, best, beginner: !!beginner, comment,
+      byName.set(norm(name), { name, best, beginner: !!beginner, comment,
         role: CONFIG.roles[name] || CONFIG.roles[Object.keys(CONFIG.roles).find(k => norm(k) === norm(name))] || '' });
     }
     return [...byName.values()];
   }
-  // スコアCSVの列：タイムスタンプ, コンペ名, 名前, スコア
+  // スコアCSVの列：タイムスタンプ, コンペ名, あだな, スコア
   function toComps(rows) {
     const comps = new Map();
     for (const r of rows) {
@@ -190,24 +188,23 @@ const CONFIG = {
 
   // ---------- サンプル（URL未設定時） ----------
   const SAMPLE_MEMBERS = [
-    ['', '山田 太郎', 'やまだ たろう', 'ドラコン山ちゃん', '営業部', '82', '', '飛距離だけは負けません'],
-    ['', '佐藤 花子', 'さとう はなこ', 'パター姫', '人事部', '95', '', 'コンペの幹事やってます'],
-    ['', '鈴木 一郎', 'すずき いちろう', 'OBキング', '経営企画部', '104', '', '今年こそ100切り！'],
-    ['', '高橋 美咲', 'たかはし みさき', 'みさきち', 'マーケティング部', '', 'はい', 'ゴルフ歴1年です'],
-    ['', '田中 健', 'たなか けん', 'アイアン職人', '営業部', '84', '', '朝イチのティーショットが苦手'],
+    ['', 'ドラコン山ちゃん', '82', '', '飛距離だけは負けません'],
+    ['', 'パター姫', '95', '', 'コンペの幹事やってます'],
+    ['', 'OBキング', '104', '', '今年こそ100切り！'],
+    ['', 'みさきち', '', 'はい', 'ゴルフ歴1年です'],
+    ['', 'アイアン職人', '84', '', '朝イチのティーショットが苦手'],
   ];
   const SAMPLE_SCORES = [
-    ['1', '2026 春季コンペ', '山田 太郎', '85'], ['1', '2026 春季コンペ', '田中 健', '90'],
-    ['1', '2026 春季コンペ', '佐藤 花子', '98'], ['1', '2026 春季コンペ', '鈴木 一郎', '112'],
-    ['2', '2026 秋季コンペ', '田中 健', '86'], ['2', '2026 秋季コンペ', '山田 太郎', '88'],
-    ['2', '2026 秋季コンペ', '佐藤 花子', '96'], ['2', '2026 秋季コンペ', '鈴木 一郎', '105'],
-    ['2', '2026 秋季コンペ', '高橋 美咲', '128'],
+    ['1', '2026 春季コンペ', 'ドラコン山ちゃん', '85'], ['1', '2026 春季コンペ', 'アイアン職人', '90'],
+    ['1', '2026 春季コンペ', 'パター姫', '98'], ['1', '2026 春季コンペ', 'OBキング', '112'],
+    ['2', '2026 秋季コンペ', 'アイアン職人', '86'], ['2', '2026 秋季コンペ', 'ドラコン山ちゃん', '88'],
+    ['2', '2026 秋季コンペ', 'パター姫', '96'], ['2', '2026 秋季コンペ', 'OBキング', '105'],
+    ['2', '2026 秋季コンペ', 'みさきち', '128'],
   ];
 
   let members = [], comps = [];
 
   // ---------- 描画 ----------
-  const label = (name) => { const m = members.find(x => norm(x.name) === norm(name)); return m && m.nickname ? `${m.name}（${m.nickname}）` : name; };
   function ranked(c) {
     const rows = c.scores.map(s => ({ ...s })).sort((a, b) => a.score - b.score);
     rows.forEach((r, i) => { r.rank = i && r.score === rows[i - 1].score ? rows[i - 1].rank : i + 1; });
@@ -224,22 +221,15 @@ const CONFIG = {
 
   function render() {
     const q = $('#q').value.trim().toLowerCase();
-    const d = $('#dept').value;
     const list = members.filter(m =>
-      (!d || m.dept === d) &&
-      (!q || [m.name, m.kana, m.nickname, m.dept].some(v => String(v || '').toLowerCase().includes(q))));
+      !q || [m.name, m.comment].some(v => String(v || '').toLowerCase().includes(q)));
 
     $('#count').textContent = `${list.length} 名 / 全 ${members.length} 名`;
     $('#grid').innerHTML = list.length ? list.map(m => `<article class="card">
         <div class="top">
-          <div class="avatar">${esc((m.nickname || m.name || '?').slice(0, 1))}</div>
-          <div>
-            <div class="name">${esc(m.name)}${m.role ? `<span class="role">${esc(m.role)}</span>` : ''}</div>
-            ${m.kana ? `<div class="kana">${esc(m.kana)}</div>` : ''}
-          </div>
+          <div class="avatar">${esc((m.name || '?').slice(0, 1))}</div>
+          <div class="name">${esc(m.name)}${m.role ? `<span class="role">${esc(m.role)}</span>` : ''}</div>
         </div>
-        ${m.nickname ? `<div><span class="nick">「${esc(m.nickname)}」</span></div>` : ''}
-        <div class="row"><span class="k">所属</span><span>${esc(m.dept || '—')}</span></div>
         ${m.beginner ? `<div class="row"><span class="k">ベスト</span><span class="beginner">🔰 初心者</span></div>`
           : m.best ? `<div class="row"><span class="k">ベスト</span><span>${esc(m.best)}</span></div>` : ''}
         ${compStat(m.name)}
@@ -252,16 +242,10 @@ const CONFIG = {
       <strong>${esc(c.name)}</strong>
       <div class="comp-meta">${esc([c.date, c.course].filter(Boolean).join(' ・ '))}${c.date || c.course ? ' ／ ' : ''}${c.scores.length}名参加</div>
       <table class="score-table">
-        <tr><th>順位</th><th>名前</th><th style="text-align:right">スコア</th></tr>
-        ${ranked(c).map(r => `<tr><td>${medal[r.rank] || ''} ${r.rank}位</td><td>${esc(label(r.name))}</td><td class="num">${r.score}</td></tr>`).join('')}
+        <tr><th>順位</th><th>あだな</th><th style="text-align:right">スコア</th></tr>
+        ${ranked(c).map(r => `<tr><td>${medal[r.rank] || ''} ${r.rank}位</td><td>${esc(r.name)}</td><td class="num">${r.score}</td></tr>`).join('')}
       </table>
     </div>`).join('') : '<div class="empty">まだコンペの成績がありません</div>';
-  }
-
-  function refreshDepts() {
-    const depts = [...new Set(members.map(m => m.dept).filter(Boolean))].sort();
-    const cur = $('#dept').value;
-    $('#dept').innerHTML = '<option value="">すべての所属</option>' + depts.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
   }
 
   // ---------- 起動 ----------
@@ -272,7 +256,6 @@ const CONFIG = {
   setLink($('#btnRegister'), CONFIG.registerFormUrl);
   setLink($('#btnScore'), CONFIG.scoreFormUrl);
   $('#q').oninput = render;
-  $('#dept').onchange = render;
 
   async function load() {
     const demo = !CONFIG.membersCsvUrl;
@@ -288,7 +271,7 @@ const CONFIG = {
       $('#errNotice').textContent = '⚠ データを読み込めませんでした。時間をおいて再読み込みしてください。（' + e.message + '）';
       $('#errNotice').hidden = false;
     }
-    refreshDepts(); render();
+    render();
   }
   load();
   // タブに戻ってきたら最新を読み直す
