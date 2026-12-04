@@ -24,7 +24,8 @@ const CONFIG = {
 
   // 次回の活動（ページ上部に表示。終わったら書き換えるか、title を '' にすると非表示）
   //   date は 'YYYY-MM-DD'。place・note は空でもOK
-  nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-21', place: '', note: '' },
+  //   key は出欠の回答をまとめる名前。日付を変えても回答を引き継ぐため、同じ回のあいだは変えない
+  nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-22', place: '', note: '', key: '2026-12-21 第1回 打ちっぱなし' },
 
   // 出欠フォーム（さわらなくてOK）
   attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
@@ -305,7 +306,7 @@ const CONFIG = {
   }
   // ---------- 次回の活動と出欠 ----------
   const EV = CONFIG.nextEvent || {};
-  const EV_KEY = `${EV.date || ''} ${EV.title || ''}`.trim();   // 出欠シートの「イベント」列に入る値
+  const EV_KEY = EV.key || `${EV.date || ''} ${EV.title || ''}`.trim();   // 出欠シートの「イベント」列に入る値
   let attendance = new Map();   // あだな → { name, status }（シートから）
   const pending = new Map();    // このブラウザで送ったばかりの回答（シートに反映されるまでの間）
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
