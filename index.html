@@ -26,6 +26,11 @@ const CONFIG = {
   //   date は 'YYYY-MM-DD'。place・note は空でもOK
   nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-21', place: '', note: '' },
 
+  // 出欠フォーム（さわらなくてOK）
+  attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
+  attendEntry: { status: 'entry.1976212978', event: 'entry.639120316', name: 'entry.908023087' },
+  attendCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQAq36kyxlSsZNfZeqzW8V9HmzufVQZUwMjEzFgHmWEcyakBOKrb8-5kkmaXQlFW601Nj-9XjoRqTQE/pub?gid=1595877125&single=true&output=csv',  // 「出欠」シート
+
   // コンペの開催日・ゴルフ場（コンペ名はスコア報告フォームの選択肢と同じに）
   comps: {
     '2026 冬季コンペ': { date: '', course: '' },
@@ -75,6 +80,26 @@ const CONFIG = {
   .next .ttl { font-weight: 700; font-size: 1.15rem; }
   .next .when { font-weight: 700; font-size: 1.05rem; }
   .next .sub { color: var(--muted); font-size: .88rem; flex-basis: 100%; }
+  .next .sub b { color: var(--text); }
+  .next .next-btn { margin-top: 6px; }
+  .next.clickable { cursor: pointer; }
+  .next.clickable:hover { background: var(--green-soft); }
+  dialog.attend { border: none; border-radius: 16px; padding: 20px; width: min(420px, calc(100vw - 32px));
+    background: var(--card); color: var(--text); }
+  dialog.attend::backdrop { background: rgba(0,0,0,.45); }
+  dialog.attend h3 { margin: 0 0 2px; font-size: 1.1rem; }
+  dialog.attend .ev { color: var(--muted); font-size: .88rem; margin-bottom: 14px; }
+  dialog.attend label { font-size: .85rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  dialog.attend select { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); }
+  .attend-now { font-size: .85rem; color: var(--muted); min-height: 1.4em; margin: 6px 0 12px; }
+  .attend-row { display: flex; gap: 10px; }
+  .attend-row button { flex: 1; padding: 14px 0; font-size: 1.05rem; font-weight: 700; border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .attend-row .yes { background: var(--green); color: #fff; border: 1px solid var(--green); }
+  .attend-row .no { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .attend-row button:disabled { opacity: .5; cursor: default; }
+  .attend-msg { font-size: .88rem; min-height: 1.4em; margin: 12px 0 0; }
+  .attend-foot { text-align: right; margin-top: 12px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
   .card .top { display: flex; gap: 12px; align-items: center; }
@@ -116,6 +141,19 @@ const CONFIG = {
   </div>
   <div class="notice" id="errNotice" hidden></div>
   <div class="next" id="nextEvent" hidden></div>
+  <dialog class="attend" id="attendDlg">
+    <h3>出欠の回答</h3>
+    <div class="ev" id="attendTitle"></div>
+    <label for="attendName">あだな</label>
+    <select id="attendName"></select>
+    <div class="attend-now" id="attendNow"></div>
+    <div class="attend-row">
+      <button type="button" class="attend-choice yes" data-status="参加">参加</button>
+      <button type="button" class="attend-choice no" data-status="不参加">不参加</button>
+    </div>
+    <p class="attend-msg" id="attendMsg"></p>
+    <div class="attend-foot"><button type="button" class="btn small" id="attendClose">閉じる</button></div>
+  </dialog>
 
   <div class="toolbar">
     <input type="search" id="q" placeholder="あだな・ひとことで検索">
@@ -265,25 +303,93 @@ const CONFIG = {
     const u = httpsOnly(url);
     if (u) el.href = u; else { el.setAttribute('aria-disabled', 'true'); el.title = 'フォームの URL が未設定です'; }
   }
-  // 次回の活動
-  (function showNext() {
-    const ev = CONFIG.nextEvent || {};
-    if (!ev.title) return;
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ev.date || '');
-    let when = ev.date || '';
-    if (m) {
-      const d = new Date(+m[1], m[2] - 1, +m[3]);
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const days = Math.round((d - today) / 86400000);
-      if (days < 0) return;   // 開催日を過ぎたら自動で隠す
-      when = `${+m[2]}/${+m[3]}（${'日月火水木金土'[d.getDay()]}）` + (days === 0 ? ' 今日！' : ` あと${days}日`);
+  // ---------- 次回の活動と出欠 ----------
+  const EV = CONFIG.nextEvent || {};
+  const EV_KEY = `${EV.date || ''} ${EV.title || ''}`.trim();   // 出欠シートの「イベント」列に入る値
+  let attendance = new Map();   // あだな → { name, status }（シートから）
+  const pending = new Map();    // このブラウザで送ったばかりの回答（シートに反映されるまでの間）
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+  function eventWhen() {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(EV.date || '');
+    if (!m) return { text: EV.date || '', past: false };
+    const d = new Date(+m[1], m[2] - 1, +m[3]);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = Math.round((d - today) / 86400000);
+    return { past: days < 0,
+      text: `${+m[2]}/${+m[3]}（${'日月火水木金土'[d.getDay()]}）` + (days === 0 ? ' 今日！' : ` あと${days}日`) };
+  }
+  // 出欠CSVの列：タイムスタンプ, 出欠, イベント, あだな（同じ人は後の回答で上書き）
+  function toAttendance(rows) {
+    const map = new Map();
+    for (const r of rows) {
+      const [, status, ev, name] = r.map(v => (v || '').trim());
+      if (ev !== EV_KEY || !name || !/^(不参加|参加)$/.test(status)) continue;
+      map.set(norm(name), { name, status });
     }
-    const sub = [ev.place && `📍 ${ev.place}`, ev.note].filter(Boolean).join('　');
+    return map;
+  }
+  function currentAttendance() {
+    const all = new Map(attendance);
+    for (const [k, v] of pending) all.set(k, v);
+    return [...all.values()];
+  }
+
+  function renderNext() {
     const el = $('#nextEvent');
-    el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(ev.title)}</span><span class="when">${esc(when)}</span>`
-      + (sub ? `<span class="sub">${esc(sub)}</span>` : '');
+    const w = eventWhen();
+    if (!EV.title || w.past) { el.hidden = true; return; }   // 開催日を過ぎたら自動で隠す
+    const list = currentAttendance();
+    const yes = list.filter(a => a.status === '参加'), no = list.filter(a => a.status === '不参加');
+    const sub = [EV.place && `📍 ${EV.place}`, EV.note].filter(Boolean).join('　');
+    const canAnswer = !!httpsOnly(CONFIG.attendFormUrl);
+    el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(EV.title)}</span><span class="when">${esc(w.text)}</span>`
+      + (sub ? `<span class="sub">${esc(sub)}</span>` : '')
+      + `<span class="sub">🙋 参加 <b>${yes.length}</b>名${yes.length ? '：' + yes.map(a => esc(a.name)).join('、') : ''}`
+      + (no.length ? `　／　不参加 ${no.length}名` : '') + '</span>'
+      + (canAnswer ? '<button type="button" class="btn primary small next-btn" id="btnAttend">出欠を回答する</button>' : '');
     el.hidden = false;
-  })();
+    el.classList.toggle('clickable', canAnswer);
+    el.onclick = canAnswer ? openAttend : null;   // カードのどこを押しても回答画面が開く
+  }
+
+  function openAttend() {
+    const dlg = $('#attendDlg');
+    $('#attendTitle').textContent = `${EV.title}　${eventWhen().text}`;
+    const names = members.map(m => m.name).sort((a, b) => a.localeCompare(b, 'ja'));
+    const saved = store.get('golf-nickname') || '';
+    $('#attendName').innerHTML = '<option value="">選んでください</option>'
+      + names.map(n => `<option${n === saved ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    $('#attendMsg').textContent = names.length ? '' : 'まだ名簿に誰も登録されていません。先に「新メンバー登録」をしてください。';
+    showMine();
+    dlg.showModal();
+  }
+  function showMine() {
+    const n = $('#attendName').value;
+    const a = n && currentAttendance().find(x => norm(x.name) === norm(n));
+    $('#attendNow').textContent = a ? `いまの回答：${a.status}` : (n ? 'まだ回答していません' : '');
+  }
+  async function sendAttend(status) {
+    const name = $('#attendName').value;
+    if (!name) { $('#attendMsg').textContent = 'あだなを選んでください。'; return; }
+    const btns = document.querySelectorAll('.attend-choice'); btns.forEach(b => b.disabled = true);
+    $('#attendMsg').textContent = '送信中…';
+    try {
+      const body = new URLSearchParams({ [CONFIG.attendEntry.status]: status, [CONFIG.attendEntry.event]: EV_KEY, [CONFIG.attendEntry.name]: name });
+      await fetch(CONFIG.attendFormUrl.replace(/\/viewform.*$/, '/formResponse'), { method: 'POST', mode: 'no-cors', body });
+      pending.set(norm(name), { name, status });
+      store.set('golf-nickname', name);
+      $('#attendMsg').textContent = `✅ ${name} さんを「${status}」で受け付けました。ほかの人の画面に出るまで数分かかります。`;
+      showMine(); renderNext();
+    } catch (e) {
+      $('#attendMsg').textContent = '⚠ 送信できませんでした。電波の良いところでもう一度お試しください。';
+    } finally { btns.forEach(b => b.disabled = false); }
+  }
+  $('#attendName').onchange = showMine;
+  document.querySelectorAll('.attend-choice').forEach(b => b.onclick = () => sendAttend(b.dataset.status));
+  $('#attendClose').onclick = () => $('#attendDlg').close();
+  renderNext();
 
   setLink($('#btnRegister'), CONFIG.registerFormUrl);
   setLink($('#btnScore'), CONFIG.scoreFormUrl);
@@ -293,17 +399,21 @@ const CONFIG = {
     const demo = !CONFIG.membersCsvUrl;
     $('#demoNotice').hidden = !demo;
     try {
-      const [mRows, sRows] = demo
-        ? [SAMPLE_MEMBERS, SAMPLE_SCORES]
-        : await Promise.all([loadCsv(CONFIG.membersCsvUrl), CONFIG.scoresCsvUrl ? loadCsv(CONFIG.scoresCsvUrl) : []]);
+      const [mRows, sRows, aRows] = demo
+        ? [SAMPLE_MEMBERS, SAMPLE_SCORES, []]
+        : await Promise.all([loadCsv(CONFIG.membersCsvUrl), CONFIG.scoresCsvUrl ? loadCsv(CONFIG.scoresCsvUrl) : [],
+            CONFIG.attendCsvUrl ? loadCsv(CONFIG.attendCsvUrl).catch(() => []) : []]);
       members = toMembers(mRows);
       comps = toComps(sRows);
+      attendance = toAttendance(aRows);
+      // シートに反映された回答は「送ったばかり」から外す
+      for (const [k, v] of [...pending]) { const a = attendance.get(k); if (a && a.status === v.status) pending.delete(k); }
       $('#errNotice').hidden = true;
     } catch (e) {
       $('#errNotice').textContent = '⚠ データを読み込めませんでした。時間をおいて再読み込みしてください。（' + e.message + '）';
       $('#errNotice').hidden = false;
     }
-    render();
+    render(); renderNext();
   }
   load();
   // タブに戻ってきたら最新を読み直す
