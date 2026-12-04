@@ -342,14 +342,10 @@ const CONFIG = {
     const el = $('#nextEvent');
     const w = eventWhen();
     if (!EV.title || w.past) { el.hidden = true; return; }   // 開催日を過ぎたら自動で隠す
-    const list = currentAttendance();
-    const yes = list.filter(a => a.status === '参加'), no = list.filter(a => a.status === '不参加');
     const sub = [EV.place && `📍 ${EV.place}`, EV.note].filter(Boolean).join('　');
     const canAnswer = !!httpsOnly(CONFIG.attendFormUrl) && EV.attendOpen !== false;
     el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(EV.title)}</span><span class="when">${esc(w.text)}</span>`
       + (sub ? `<span class="sub">${esc(sub)}</span>` : '')
-      + `<span class="sub">🙋 参加 <b>${yes.length}</b>名${yes.length ? '：' + yes.map(a => esc(a.name)).join('、') : ''}`
-      + (no.length ? `　／　不参加 ${no.length}名` : '') + '</span>'
       + (canAnswer ? '<button type="button" class="btn primary small next-btn" id="btnAttend">出欠を回答する</button>' : '');
     el.hidden = false;
     el.classList.toggle('clickable', canAnswer);
