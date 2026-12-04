@@ -23,9 +23,9 @@ const CONFIG = {
   },
 
   // 次回の活動（ページ上部に表示。終わったら書き換えるか、title を '' にすると非表示）
-  //   date は 'YYYY-MM-DD'。place・note は空でもOK
+  //   date は 'YYYY-MM-DD'（空にすると「日程未定」と表示）。place・note は空でもOK
   //   key は出欠の回答をまとめる名前。日付を変えても回答を引き継ぐため、同じ回のあいだは変えない
-  nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-22', place: '', note: '', key: '2026-12-21 第1回 打ちっぱなし' },
+  nextEvent: { title: '第1回 打ちっぱなし', date: '', place: '', note: '', key: '2026-12-21 第1回 打ちっぱなし' },
 
   // 出欠フォーム（さわらなくてOK）
   attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
@@ -314,7 +314,7 @@ const CONFIG = {
 
   function eventWhen() {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(EV.date || '');
-    if (!m) return { text: EV.date || '', past: false };
+    if (!m) return { text: EV.date || '日程未定', past: false };
     const d = new Date(+m[1], m[2] - 1, +m[3]);
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const days = Math.round((d - today) / 86400000);
