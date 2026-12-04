@@ -25,7 +25,8 @@ const CONFIG = {
   // 次回の活動（ページ上部に表示。終わったら書き換えるか、title を '' にすると非表示）
   //   date は 'YYYY-MM-DD'（空にすると「日程未定」と表示）。place・note は空でもOK
   //   key は出欠の回答をまとめる名前。日付を変えても回答を引き継ぐため、同じ回のあいだは変えない
-  nextEvent: { title: '第1回 打ちっぱなし', date: '', place: '', note: '', key: '2026-12-21 第1回 打ちっぱなし' },
+  //   attendOpen を false にすると「出欠を回答する」を隠す（受付を再開するときは true に）
+  nextEvent: { title: '第1回 打ちっぱなし', date: '', place: '', note: '', key: '2026-12-21 第1回 打ちっぱなし', attendOpen: false },
 
   // 出欠フォーム（さわらなくてOK）
   attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
@@ -344,7 +345,7 @@ const CONFIG = {
     const list = currentAttendance();
     const yes = list.filter(a => a.status === '参加'), no = list.filter(a => a.status === '不参加');
     const sub = [EV.place && `📍 ${EV.place}`, EV.note].filter(Boolean).join('　');
-    const canAnswer = !!httpsOnly(CONFIG.attendFormUrl);
+    const canAnswer = !!httpsOnly(CONFIG.attendFormUrl) && EV.attendOpen !== false;
     el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(EV.title)}</span><span class="when">${esc(w.text)}</span>`
       + (sub ? `<span class="sub">${esc(sub)}</span>` : '')
       + `<span class="sub">🙋 参加 <b>${yes.length}</b>名${yes.length ? '：' + yes.map(a => esc(a.name)).join('、') : ''}`
