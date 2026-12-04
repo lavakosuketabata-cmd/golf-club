@@ -22,6 +22,10 @@ const CONFIG = {
   roles: {
   },
 
+  // 次回の活動（ページ上部に表示。終わったら書き換えるか、title を '' にすると非表示）
+  //   date は 'YYYY-MM-DD'。place・note は空でもOK
+  nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-21', place: '', note: '' },
+
   // コンペの開催日・ゴルフ場（コンペ名はスコア報告フォームの選択肢と同じに）
   comps: {
     '2026 冬季コンペ': { date: '', course: '' },
@@ -64,6 +68,13 @@ const CONFIG = {
   .btn[aria-disabled=true] { opacity: .5; pointer-events: none; }
   .notice { background: var(--note); border: 1px solid var(--note-line); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: .88rem; }
   .notice[hidden] { display: none; }
+  .next { background: var(--card); border: 2px solid var(--green); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+    display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+  .next[hidden] { display: none; }
+  .next .lbl { color: var(--green); font-weight: 700; font-size: .85rem; }
+  .next .ttl { font-weight: 700; font-size: 1.15rem; }
+  .next .when { font-weight: 700; font-size: 1.05rem; }
+  .next .sub { color: var(--muted); font-size: .88rem; flex-basis: 100%; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
   .card .top { display: flex; gap: 12px; align-items: center; }
@@ -104,6 +115,7 @@ const CONFIG = {
     🧪 いまはサンプル表示です。index.html 冒頭の CONFIG に公開用スプレッドシートの URL を入れると、本番のデータが表示されます。
   </div>
   <div class="notice" id="errNotice" hidden></div>
+  <div class="next" id="nextEvent" hidden></div>
 
   <div class="toolbar">
     <input type="search" id="q" placeholder="あだな・ひとことで検索">
@@ -253,6 +265,26 @@ const CONFIG = {
     const u = httpsOnly(url);
     if (u) el.href = u; else { el.setAttribute('aria-disabled', 'true'); el.title = 'フォームの URL が未設定です'; }
   }
+  // 次回の活動
+  (function showNext() {
+    const ev = CONFIG.nextEvent || {};
+    if (!ev.title) return;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ev.date || '');
+    let when = ev.date || '';
+    if (m) {
+      const d = new Date(+m[1], m[2] - 1, +m[3]);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const days = Math.round((d - today) / 86400000);
+      if (days < 0) return;   // 開催日を過ぎたら自動で隠す
+      when = `${+m[2]}/${+m[3]}（${'日月火水木金土'[d.getDay()]}）` + (days === 0 ? ' 今日！' : ` あと${days}日`);
+    }
+    const sub = [ev.place && `📍 ${ev.place}`, ev.note].filter(Boolean).join('　');
+    const el = $('#nextEvent');
+    el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(ev.title)}</span><span class="when">${esc(when)}</span>`
+      + (sub ? `<span class="sub">${esc(sub)}</span>` : '');
+    el.hidden = false;
+  })();
+
   setLink($('#btnRegister'), CONFIG.registerFormUrl);
   setLink($('#btnScore'), CONFIG.scoreFormUrl);
   $('#q').oninput = render;
