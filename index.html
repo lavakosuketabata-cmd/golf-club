@@ -27,8 +27,10 @@ const CONFIG = {
   //   key は出欠の回答をまとめる名前。日付を変えても回答を引き継ぐため、同じ回のあいだは変えない
   //   attendOpen を false にすると「出欠を回答する」を隠す（受付を再開するときは true に）
   //   meetPoints は「参加」のときに選んでもらう集合場所（空 [] にすると聞かない）
+  //   meetOther を入れると、その選択肢を選んだ人には希望の駅を書いてもらう
   nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-22', place: 'ダイヤモンドゴルフ（岸和田市）', note: '17:15集合　参加は12/13までにここから回答してください', key: '2026-12-21 第1回 打ちっぱなし', attendOpen: true,
-    meetPoints: ['新今宮駅（16:15）', '東岸和田駅（17:00）', 'ダイヤモンドゴルフ（17:15・現地集合）'] },
+    meetPoints: ['南海新今宮駅 北口（16:15）', '東岸和田駅 西口ロータリー（17:00）', 'ダイヤモンドゴルフ（17:15・現地集合）'],
+    meetOther: 'ほかの駅を希望（ルート上ならできるだけ合わせます）' },
 
   // 出欠フォーム（さわらなくてOK）
   attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
@@ -153,6 +155,8 @@ const CONFIG = {
     <div id="attendMeetBox" hidden>
       <label for="attendMeet" style="margin-top:12px">集合場所（参加の方）</label>
       <select id="attendMeet"></select>
+      <input type="text" id="attendMeetOther" placeholder="希望の駅（例：堺駅）" hidden
+        style="width:100%;margin-top:8px;padding:10px;font-size:1rem;border:1px solid var(--line);border-radius:8px;box-sizing:border-box">
     </div>
     <div class="attend-now" id="attendNow"></div>
     <div class="attend-row">
@@ -365,11 +369,12 @@ const CONFIG = {
     const saved = store.get('golf-nickname') || '';
     $('#attendName').innerHTML = '<option value="">選んでください</option>'
       + names.map(n => `<option${n === saved ? ' selected' : ''}>${esc(n)}</option>`).join('');
-    const points = EV.meetPoints || [];
+    const points = [...(EV.meetPoints || []), ...(EV.meetOther ? [EV.meetOther] : [])];
     const savedMeet = store.get('golf-meet') || '';
     $('#attendMeet').innerHTML = '<option value="">選んでください</option>'
       + points.map(p => `<option${p === savedMeet ? ' selected' : ''}>${esc(p)}</option>`).join('');
     $('#attendMeetBox').hidden = !points.length;
+    toggleOther();
     $('#attendMsg').textContent = names.length ? '' : 'まだ名簿に誰も登録されていません。先に「新メンバー登録」をしてください。';
     showMine();
     dlg.showModal();
@@ -382,8 +387,13 @@ const CONFIG = {
   async function sendAttend(status) {
     const name = $('#attendName').value;
     if (!name) { $('#attendMsg').textContent = 'あだなを選んでください。'; return; }
-    const meet = status === '参加' ? $('#attendMeet').value : '';
-    if (status === '参加' && (EV.meetPoints || []).length && !meet) { $('#attendMsg').textContent = '集合場所を選んでください。'; return; }
+    let meet = status === '参加' ? $('#attendMeet').value : '';
+    if (status === '参加' && !$('#attendMeetBox').hidden && !meet) { $('#attendMsg').textContent = '集合場所を選んでください。'; return; }
+    if (meet && meet === EV.meetOther) {
+      const st = $('#attendMeetOther').value.trim();
+      if (!st) { $('#attendMsg').textContent = '希望の駅を入力してください。'; return; }
+      meet = `希望：${st}`;
+    }
     const btns = document.querySelectorAll('.attend-choice'); btns.forEach(b => b.disabled = true);
     $('#attendMsg').textContent = '送信中…';
     try {
@@ -392,7 +402,7 @@ const CONFIG = {
       await fetch(CONFIG.attendFormUrl.replace(/\/viewform.*$/, '/formResponse'), { method: 'POST', mode: 'no-cors', body });
       pending.set(norm(name), { name, status, meet });
       store.set('golf-nickname', name);
-      if (meet) store.set('golf-meet', meet);
+      if (meet) store.set('golf-meet', $('#attendMeet').value);
       $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。`;
       showMine(); renderNext();
     } catch (e) {
@@ -400,6 +410,11 @@ const CONFIG = {
     } finally { btns.forEach(b => b.disabled = false); }
   }
   $('#attendName').onchange = showMine;
+  function toggleOther() {
+    const on = !!EV.meetOther && $('#attendMeet').value === EV.meetOther;
+    $('#attendMeetOther').hidden = !on;
+  }
+  $('#attendMeet').onchange = toggleOther;
   document.querySelectorAll('.attend-choice').forEach(b => b.onclick = () => sendAttend(b.dataset.status));
   $('#attendClose').onclick = () => $('#attendDlg').close();
   renderNext();
