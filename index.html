@@ -26,11 +26,13 @@ const CONFIG = {
   //   date は 'YYYY-MM-DD'（空にすると「日程未定」と表示）。place・note は空でもOK
   //   key は出欠の回答をまとめる名前。日付を変えても回答を引き継ぐため、同じ回のあいだは変えない
   //   attendOpen を false にすると「出欠を回答する」を隠す（受付を再開するときは true に）
-  nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-22', place: 'ダイヤモンドゴルフ（岸和田市）', note: '17:15集合　参加は12/13までにここから回答してください', key: '2026-12-21 第1回 打ちっぱなし', attendOpen: true },
+  //   meetPoints は「参加」のときに選んでもらう集合場所（空 [] にすると聞かない）
+  nextEvent: { title: '第1回 打ちっぱなし', date: '2026-12-22', place: 'ダイヤモンドゴルフ（岸和田市）', note: '17:15集合　参加は12/13までにここから回答してください', key: '2026-12-21 第1回 打ちっぱなし', attendOpen: true,
+    meetPoints: ['新今宮駅（16:15）', '東岸和田駅（17:00）', 'ダイヤモンドゴルフ（17:15・現地集合）'] },
 
   // 出欠フォーム（さわらなくてOK）
   attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
-  attendEntry: { status: 'entry.1976212978', event: 'entry.639120316', name: 'entry.908023087' },
+  attendEntry: { status: 'entry.1976212978', event: 'entry.639120316', name: 'entry.908023087', meet: 'entry.89314660' },
   attendCsvUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQAq36kyxlSsZNfZeqzW8V9HmzufVQZUwMjEzFgHmWEcyakBOKrb8-5kkmaXQlFW601Nj-9XjoRqTQE/pub?gid=1595877125&single=true&output=csv',  // 「出欠」シート
 
   // コンペの開催日・ゴルフ場（コンペ名はスコア報告フォームの選択肢と同じに）
@@ -148,6 +150,10 @@ const CONFIG = {
     <div class="ev" id="attendTitle"></div>
     <label for="attendName">あだな</label>
     <select id="attendName"></select>
+    <div id="attendMeetBox" hidden>
+      <label for="attendMeet" style="margin-top:12px">集合場所（参加の方）</label>
+      <select id="attendMeet"></select>
+    </div>
     <div class="attend-now" id="attendNow"></div>
     <div class="attend-row">
       <button type="button" class="attend-choice yes" data-status="参加">参加</button>
@@ -322,13 +328,13 @@ const CONFIG = {
     return { past: days < 0,
       text: `${+m[2]}/${+m[3]}（${'日月火水木金土'[d.getDay()]}）` + (days === 0 ? ' 今日！' : ` あと${days}日`) };
   }
-  // 出欠CSVの列：タイムスタンプ, 出欠, イベント, あだな（同じ人は後の回答で上書き）
+  // 出欠CSVの列：タイムスタンプ, 出欠, イベント, あだな, 集合場所（同じ人は後の回答で上書き）
   function toAttendance(rows) {
     const map = new Map();
     for (const r of rows) {
-      const [, status, ev, name] = r.map(v => (v || '').trim());
+      const [, status, ev, name, meet] = r.map(v => (v || '').trim());
       if (ev !== EV_KEY || !name || !/^(不参加|参加)$/.test(status)) continue;
-      map.set(norm(name), { name, status });
+      map.set(norm(name), { name, status, meet: meet || '' });
     }
     return map;
   }
@@ -359,6 +365,11 @@ const CONFIG = {
     const saved = store.get('golf-nickname') || '';
     $('#attendName').innerHTML = '<option value="">選んでください</option>'
       + names.map(n => `<option${n === saved ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const points = EV.meetPoints || [];
+    const savedMeet = store.get('golf-meet') || '';
+    $('#attendMeet').innerHTML = '<option value="">選んでください</option>'
+      + points.map(p => `<option${p === savedMeet ? ' selected' : ''}>${esc(p)}</option>`).join('');
+    $('#attendMeetBox').hidden = !points.length;
     $('#attendMsg').textContent = names.length ? '' : 'まだ名簿に誰も登録されていません。先に「新メンバー登録」をしてください。';
     showMine();
     dlg.showModal();
@@ -366,19 +377,23 @@ const CONFIG = {
   function showMine() {
     const n = $('#attendName').value;
     const a = n && currentAttendance().find(x => norm(x.name) === norm(n));
-    $('#attendNow').textContent = a ? `いまの回答：${a.status}` : (n ? 'まだ回答していません' : '');
+    $('#attendNow').textContent = a ? `いまの回答：${a.status}${a.status === '参加' && a.meet ? `（${a.meet}）` : ''}` : (n ? 'まだ回答していません' : '');
   }
   async function sendAttend(status) {
     const name = $('#attendName').value;
     if (!name) { $('#attendMsg').textContent = 'あだなを選んでください。'; return; }
+    const meet = status === '参加' ? $('#attendMeet').value : '';
+    if (status === '参加' && (EV.meetPoints || []).length && !meet) { $('#attendMsg').textContent = '集合場所を選んでください。'; return; }
     const btns = document.querySelectorAll('.attend-choice'); btns.forEach(b => b.disabled = true);
     $('#attendMsg').textContent = '送信中…';
     try {
       const body = new URLSearchParams({ [CONFIG.attendEntry.status]: status, [CONFIG.attendEntry.event]: EV_KEY, [CONFIG.attendEntry.name]: name });
+      if (meet && CONFIG.attendEntry.meet) body.set(CONFIG.attendEntry.meet, meet);
       await fetch(CONFIG.attendFormUrl.replace(/\/viewform.*$/, '/formResponse'), { method: 'POST', mode: 'no-cors', body });
-      pending.set(norm(name), { name, status });
+      pending.set(norm(name), { name, status, meet });
       store.set('golf-nickname', name);
-      $('#attendMsg').textContent = `✅ ${name} さんを「${status}」で受け付けました。ほかの人の画面に出るまで数分かかります。`;
+      if (meet) store.set('golf-meet', meet);
+      $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。`;
       showMine(); renderNext();
     } catch (e) {
       $('#attendMsg').textContent = '⚠ 送信できませんでした。電波の良いところでもう一度お試しください。';
@@ -405,7 +420,7 @@ const CONFIG = {
       comps = toComps(sRows);
       attendance = toAttendance(aRows);
       // シートに反映された回答は「送ったばかり」から外す
-      for (const [k, v] of [...pending]) { const a = attendance.get(k); if (a && a.status === v.status) pending.delete(k); }
+      for (const [k, v] of [...pending]) { const a = attendance.get(k); if (a && a.status === v.status && a.meet === v.meet) pending.delete(k); }
       $('#errNotice').hidden = true;
     } catch (e) {
       $('#errNotice').textContent = '⚠ データを読み込めませんでした。時間をおいて再読み込みしてください。（' + e.message + '）';
