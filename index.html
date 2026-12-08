@@ -403,7 +403,7 @@ const CONFIG = {
       pending.set(norm(name), { name, status, meet });
       store.set('golf-nickname', name);
       if (meet) store.set('golf-meet', $('#attendMeet').value);
-      $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。`;
+      $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。` + (status === '参加' ? '当日の連絡はグループLINEで行うので、まだの方は必ずグループに入ってください（招待リンクはお知らせに載っています）。' : '');
       showMine(); renderNext();
     } catch (e) {
       $('#attendMsg').textContent = '⚠ 送信できませんでした。電波の良いところでもう一度お試しください。';
