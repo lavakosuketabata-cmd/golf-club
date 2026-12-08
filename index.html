@@ -32,6 +32,9 @@ const CONFIG = {
     meetPoints: ['南海新今宮駅 北口（16:15）', '東岸和田駅 西口ロータリー（17:00）', 'ダイヤモンドゴルフ（17:15・現地集合）'],
     meetOther: 'ほかの駅を希望（ルート上なら相談・難しい場合あり）' },
 
+  // グループLINEの招待リンク（次回の活動カードと、参加回答のあとに表示。空 '' にすると出さない）
+  lineUrl: 'https://line.me/ti/g/_tMfcw49fg',
+
   // 出欠フォーム（さわらなくてOK）
   attendFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScOWKNRG2ru8wyfaBGostVNKDdAmORsxzimmBEIqOkm7x1fCQ/viewform',
   attendEntry: { status: 'entry.1976212978', event: 'entry.639120316', name: 'entry.908023087', meet: 'entry.89314660' },
@@ -164,6 +167,7 @@ const CONFIG = {
       <button type="button" class="attend-choice no" data-status="不参加">不参加</button>
     </div>
     <p class="attend-msg" id="attendMsg"></p>
+    <p id="attendLine" hidden><a class="btn primary small" id="attendLineLink" target="_blank" rel="noopener">💬 グループLINEに参加する</a></p>
     <div class="attend-foot"><button type="button" class="btn small" id="attendClose">閉じる</button></div>
   </dialog>
 
@@ -317,6 +321,8 @@ const CONFIG = {
   }
   // ---------- 次回の活動と出欠 ----------
   const EV = CONFIG.nextEvent || {};
+  const LINE_URL = httpsOnly(CONFIG.lineUrl);
+  if (LINE_URL) $('#attendLineLink').href = LINE_URL;
   const EV_KEY = EV.key || `${EV.date || ''} ${EV.title || ''}`.trim();   // 出欠シートの「イベント」列に入る値
   let attendance = new Map();   // あだな → { name, status }（シートから）
   const pending = new Map();    // このブラウザで送ったばかりの回答（シートに反映されるまでの間）
@@ -356,8 +362,10 @@ const CONFIG = {
     const canAnswer = !!httpsOnly(CONFIG.attendFormUrl) && EV.attendOpen !== false;
     el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(EV.title)}</span><span class="when">${esc(w.text)}</span>`
       + (sub ? `<span class="sub">${esc(sub)}</span>` : '')
-      + (canAnswer ? '<button type="button" class="btn primary small next-btn" id="btnAttend">出欠を回答する</button>' : '');
+      + (canAnswer ? '<button type="button" class="btn primary small next-btn" id="btnAttend">出欠を回答する</button>' : '')
+      + (LINE_URL ? `<a class="btn small next-btn line-btn" href="${esc(LINE_URL)}" target="_blank" rel="noopener">💬 グループLINEに参加</a>` : '');
     el.hidden = false;
+    const lb = el.querySelector('.line-btn'); if (lb) lb.onclick = e => e.stopPropagation();   // カードのクリック（回答画面）と分ける
     el.classList.toggle('clickable', canAnswer);
     el.onclick = canAnswer ? openAttend : null;   // カードのどこを押しても回答画面が開く
   }
@@ -376,6 +384,7 @@ const CONFIG = {
     $('#attendMeetBox').hidden = !points.length;
     toggleOther();
     $('#attendMsg').textContent = names.length ? '' : 'まだ名簿に誰も登録されていません。先に「新メンバー登録」をしてください。';
+    $('#attendLine').hidden = true;
     showMine();
     dlg.showModal();
   }
@@ -403,7 +412,8 @@ const CONFIG = {
       pending.set(norm(name), { name, status, meet });
       store.set('golf-nickname', name);
       if (meet) store.set('golf-meet', $('#attendMeet').value);
-      $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。` + (status === '参加' ? '当日の連絡はグループLINEで行うので、まだの方は必ずグループに入ってください（招待リンクはお知らせに載っています）。' : '');
+      $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。` + (status === '参加' ? '当日の連絡はグループLINEで行うので、まだの方は必ずグループに入ってください。' : '');
+      $('#attendLine').hidden = !(status === '参加' && LINE_URL);
       showMine(); renderNext();
     } catch (e) {
       $('#attendMsg').textContent = '⚠ 送信できませんでした。電波の良いところでもう一度お試しください。';
