@@ -96,6 +96,13 @@ const CONFIG = {
   .toolbar input:focus { border-color: var(--green-2); box-shadow: 0 0 0 4px rgba(47,143,78,.15); }
   .toolbar input[type=search] { flex: 1 1 240px; min-width: 0; }
   .spacer { flex: 1; }
+  .toggle { display: inline-flex; align-items: center; cursor: pointer; user-select: none; }
+  .toggle[hidden] { display: none; }
+  .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .toggle span { padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: .9rem; font-weight: 600;
+    box-shadow: var(--shadow); transition: background .15s, color .15s; }
+  .toggle input:checked + span { background: var(--green-soft); border-color: var(--green-2); color: var(--green); }
+  .toggle input:focus-visible + span { outline: 3px solid rgba(47,143,78,.35); }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 600; cursor: pointer;
     border-radius: 999px; padding: 10px 18px; border: 1px solid var(--line);
     background: var(--card); color: var(--text); text-decoration: none; transition: transform .12s, box-shadow .15s, background .15s; }
@@ -120,6 +127,20 @@ const CONFIG = {
   .next .when { font-weight: 700; font-size: 1.02rem; color: var(--green-2); }
   .next .sub { color: var(--muted); font-size: .88rem; }
   .next .sub b { color: var(--text); }
+  .next .attendees { display: grid; gap: 8px; margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--line); position: relative; z-index: 1; }
+  .next .a-head { font-size: .85rem; font-weight: 700; color: var(--muted); }
+  .next .a-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: var(--bg); border-radius: 14px; padding: 8px 12px; }
+  .next .a-place { font-size: .82rem; font-weight: 700; min-width: 14em; }
+  .next .a-place em { font-style: normal; color: var(--green-2); margin-left: 6px; }
+  .next .a-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .next .a-row .chip { background: var(--card); }
+  .chip small { color: var(--muted); font-weight: 500; font-size: .75rem; }
+  .next .a-head b { font-size: 1.15rem; color: var(--green-2); }
+  .next .a-none { font-size: .85rem; color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+    padding: 3px 12px 3px 3px; font-size: .85rem; font-weight: 600; }
+  .chip i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: .75rem;
+    background: linear-gradient(135deg, hsl(var(--h) 55% 42%), hsl(calc(var(--h) + 40) 60% 56%)); }
   .next .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; position: relative; z-index: 1; }
   .next .acts .btn { padding: 11px 20px; font-size: .92rem; }
   .next.clickable { cursor: pointer; transition: transform .15s; }
@@ -227,6 +248,7 @@ const CONFIG = {
 
   <div class="toolbar">
     <input type="search" id="q" placeholder="あだな・ひとことで検索">
+    <label class="toggle" id="onlyYesBox"><input type="checkbox" id="onlyYes"><span>🙋 次回参加者のみ</span></label>
     <span class="spacer"></span>
     <a class="btn primary" id="btnRegister" target="_blank" rel="noopener">＋ 新メンバー登録</a>
   </div>
@@ -342,10 +364,13 @@ const CONFIG = {
 
   function render() {
     const q = $('#q').value.trim().toLowerCase();
+    const onlyYes = $('#onlyYes').checked;
+    const yes = new Set(currentAttendance().filter(a => a.status === '参加').map(a => norm(a.name)));
     const list = members.filter(m =>
-      !q || [m.name, m.comment].some(v => String(v || '').toLowerCase().includes(q)));
+      (!q || [m.name, m.comment].some(v => String(v || '').toLowerCase().includes(q)))
+      && (!onlyYes || yes.has(norm(m.name))));
 
-    $('#count').textContent = `${list.length} 名 / 全 ${members.length} 名`;
+    $('#count').textContent = `${list.length} 名 / 全 ${members.length} 名${onlyYes ? '（次回参加者のみ）' : ''}`;
     $('#grid').innerHTML = list.length ? list.map(m => `<article class="card" style="--h:${hue(m.name)}">
         <div class="top">
           <div class="avatar">${esc((m.name || '?').slice(0, 1))}</div>
@@ -409,6 +434,26 @@ const CONFIG = {
     return [...all.values()];
   }
 
+  // 参加者を集合（ピックアップ）場所ごとに並べる
+  function attendeesHtml() {
+    const yes = currentAttendance().filter(a => a.status === '参加')
+      .sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    const head = `<div class="a-head">🙋 参加 <b>${yes.length}</b>名</div>`;
+    if (!yes.length) return `<div class="attendees">${head}<span class="a-none">まだいません。一番乗りで回答しよう！</span></div>`;
+    const order = EV.meetPoints || [];
+    const groups = new Map(order.map(p => [p, []]));
+    for (const a of yes) {
+      const key = order.includes(a.meet) ? a.meet : /^希望：/.test(a.meet) ? 'ほかの駅を希望' : (a.meet ? a.meet : '集合場所 未回答');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(a);
+    }
+    const chip = (a) => `<span class="chip" style="--h:${hue(a.name)}"><i>${esc(a.name.slice(0, 1))}</i>${esc(a.name)}`
+      + (/^希望：/.test(a.meet) ? `<small>${esc(a.meet.replace(/^希望：/, ''))}</small>` : '') + '</span>';
+    const rows = [...groups].filter(([, list]) => list.length).map(([place, list]) =>
+      `<div class="a-row"><span class="a-place">🚏 ${esc(place)}<em>${list.length}名</em></span><span class="a-chips">${list.map(chip).join('')}</span></div>`).join('');
+    return `<div class="attendees">${head}${rows}</div>`;
+  }
+
   function renderNext() {
     const el = $('#nextEvent');
     const w = eventWhen();
@@ -417,6 +462,7 @@ const CONFIG = {
     const canAnswer = !!httpsOnly(CONFIG.attendFormUrl) && EV.attendOpen !== false;
     el.innerHTML = `<span class="lbl">📅 次回の活動</span><span class="ttl">${esc(EV.title)}</span><span class="when">${esc(w.text)}</span>`
       + (sub ? `<span class="sub">${esc(sub)}</span>` : '')
+      + attendeesHtml()
       + ((canAnswer || LINE_URL) ? '<div class="acts">'
         + (canAnswer ? '<button type="button" class="btn primary next-btn" id="btnAttend">🙋 出欠を回答する</button>' : '')
         + (LINE_URL ? `<a class="btn line next-btn line-btn" href="${esc(LINE_URL)}" target="_blank" rel="noopener">💬 グループLINEに参加</a>` : '')
@@ -471,7 +517,7 @@ const CONFIG = {
       if (meet) store.set('golf-meet', $('#attendMeet').value);
       $('#attendMsg').textContent = `✅ ${name} さんを「${status}${meet ? `・${meet}` : ''}」で受け付けました。ほかの人の画面に出るまで数分かかります。` + (status === '参加' ? '当日の連絡はグループLINEで行うので、まだの方は必ずグループに入ってください。' : '');
       $('#attendLine').hidden = !(status === '参加' && LINE_URL);
-      showMine(); renderNext();
+      showMine(); renderNext(); render();
     } catch (e) {
       $('#attendMsg').textContent = '⚠ 送信できませんでした。電波の良いところでもう一度お試しください。';
     } finally { btns.forEach(b => b.disabled = false); }
@@ -489,6 +535,8 @@ const CONFIG = {
   setLink($('#btnRegister'), CONFIG.registerFormUrl);
   setLink($('#btnScore'), CONFIG.scoreFormUrl);
   $('#q').oninput = render;
+  $('#onlyYes').onchange = render;
+  $('#onlyYesBox').hidden = !EV.title || eventWhen().past;   // 次回の活動がないときは出さない
 
   async function load() {
     const demo = !CONFIG.membersCsvUrl;
